@@ -23,3 +23,5 @@ cd /opt/dm-agent && docker compose up -d
 - `send_delay_seconds=0.6`
 
 WireGuard 示例：`http://10.66.66.1:8091/`
+
+迁机 / 备份恢复见仓库文档：[`docs/BACKUP_RESTORE.md`](../docs/BACKUP_RESTORE.md)。
