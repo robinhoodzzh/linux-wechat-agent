@@ -1,0 +1,23 @@
+services:
+  dm-agent:
+    image: ${WECHAT_AGENT_IMAGE:-docker.io/xiaoguiwucan/linux-wechat-agent:latest}
+    container_name: dm-agent
+    restart: unless-stopped
+    network_mode: bridge
+    ports:
+      - "${DM_AGENT_BIND:-0.0.0.0}:${DM_AGENT_PORT:-8091}:8091"
+    volumes:
+      - /opt/dm-agent:/app/dm-agent:ro
+      - /opt/dm-agent/runtime:/app/dm-agent-runtime
+      - /opt/linux-wechat-agent/runtime:/app/runtime
+      - /opt/linux-wechat-agent/agent_console:/opt/wechat-controller:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - TZ=Asia/Shanghai
+      - SHARED_CONSOLE_CONFIG=/app/runtime/agent-console/config.json
+      - WECHAT_DECRYPTED_DIR=/app/runtime/wechat-decrypt/decrypted
+      - DM_AGENT_RUNTIME=/app/dm-agent-runtime
+      - WECHAT_SEND_LOCK=/app/runtime/wechat-send.lock
+      - WECHAT_SELF_WXID=${WECHAT_SELF_WXID:-wxid_6nod59npw1px12}
+    working_dir: /app/dm-agent
+    command: ["python", "/app/dm-agent/app.py", "--host", "0.0.0.0", "--port", "8091"]

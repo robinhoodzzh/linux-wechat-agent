@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DM Agent · 对象控制台</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #171d25;
+      --panel2: #1c2430;
+      --line: #2a3544;
+      --text: #e7eef7;
+      --muted: #8b9bb0;
+      --accent: #3d9cf0;
+      --accent2: #2f6fed;
+      --ok: #3ecf8e;
+      --warn: #e6a23c;
+      --danger: #e35d6a;
+      --radius: 10px;
+      --font: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #1a2a40 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #142033 0%, transparent 50%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(15,20,25,.72);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: .02em;
+    }
+    header .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .tabs { display: flex; gap: 8px; }
+    .tab {
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .tab.active { color: var(--text); border-color: var(--accent); background: rgba(61,156,240,.12); }
+    .layout {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 0;
+      min-height: calc(100vh - 70px);
+    }
+    .sidebar {
+      border-right: 1px solid var(--line);
+      background: rgba(23,29,37,.85);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .main { padding: 18px 22px 40px; }
+    input, textarea, select, button {
+      font: inherit;
+    }
+    input, textarea, select {
+      width: 100%;
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 11px;
+      outline: none;
+    }
+    textarea { min-height: 110px; resize: vertical; line-height: 1.45; }
+    button {
+      border: 1px solid var(--line);
+      background: var(--panel2);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    button.primary {
+      background: linear-gradient(180deg, var(--accent), var(--accent2));
+      border-color: transparent;
+      color: #fff;
+    }
+    button.danger { border-color: rgba(227,93,106,.5); color: #ffb4bc; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    .row. Tight > * { flex: 0 0 auto; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .list {
+      overflow: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .item {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .item:hover { background: rgba(255,255,255,.03); }
+    .item.active { border-color: var(--accent); background: rgba(61,156,240,.1); }
+    .item .name { font-size: 14px; }
+    .item .meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      margin-left: 6px;
+    }
+    .badge.on { color: var(--ok); border-color: rgba(62,207,142,.4); }
+    .card {
+      background: rgba(23,29,37,.9);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    label.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+    .logs {
+      max-height: 360px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 4px;
+    }
+    .bubble {
+      max-width: 85%;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .bubble.user { align-self: flex-start; background: #243041; }
+    .bubble.assistant { align-self: flex-end; background: #1e3a5f; }
+    .bubble.system { align-self: center; background: transparent; color: var(--muted); font-size: 12px; }
+    .hidden { display: none !important; }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted); display: inline-block; margin-right: 6px;
+    }
+    .status-dot.on { background: var(--ok); box-shadow: 0 0 8px rgba(62,207,142,.6); }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .grid2 { grid-template-columns: 1fr; }
+      .sidebar { border-right: 0; border-bottom: 1px solid var(--line); max-height: 40vh; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>DM Agent</h1>
+      <div class="sub">对象优先 · 共性模型统一 · 原群控台 8078 不动</div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="objects">对象</button>
+      <button class="tab" data-tab="model">模型（统一）</button>
+      <button class="tab" data-tab="router">路由</button>
+    </div>
+  </header>
+
+  <section id="tab-objects" class="layout">
+    <aside class="sidebar">
+      <div class="row">
+        <input id="contactQ" placeholder="搜索好友 / 备注 / wxid" />
+      </div>
+      <div class="muted">已注册对象</div>
+      <div id="objectList" class="list"></div>
+      <div class="muted">通讯录（点击注册）</div>
+      <div id="contactList" class="list" style="max-height:42%"></div>
+    </aside>
+    <main class="main">
+      <div id="emptyHint" class="card muted">左侧选择或注册一个私聊对象，再配置人设与任务。</div>
+      <div id="objectPanel" class="hidden">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:10px">
+            <div>
+              <h2 id="objTitle" style="margin:0">对象</h2>
+              <div class="muted" id="objUsername"></div>
+            </div>
+            <div class="row Tight">
+              <label class="muted" style="display:flex;align-items:center;gap:6px">
+                <input type="checkbox" id="objEnabled" style="width:auto" /> 启用自动回复
+              </label>
+              <button id="btnSaveObj" class="primary">保存</button>
+              <button id="btnDeleteObj" class="danger">移除</button>
+            </div>
+          </div>
+          <div class="grid2">
+            <label class="field">显示名（用于搜索会话）
+              <input id="objDisplay" />
+            </label>
+            <label class="field">人格名称
+              <input id="objPersonaName" placeholder="例如：助理小周" />
+            </label>
+          </div>
+          <label class="field">人格设定
+            <textarea id="objPersona" placeholder="对这个人的说话风格、关系背景、边界…"></textarea>
+          </label>
+          <label class="field">安全策略
+            <textarea id="objSafety" placeholder="可选：不谈的话题、不代发敏感内容等"></textarea>
+          </label>
+          <label class="field">任务（每行一条：标题 | 细节）
+            <textarea id="objTasks" placeholder="跟进报价 | 记得确认交付日期"></textarea>
+          </label>
+          <div class="row Tight">
+            <button id="btnResetWm">水位线重置到最新</button>
+            <button id="btnRefreshLogs">刷新记录</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>对象聊天记录</h2>
+          <div id="objLogs" class="logs"></div>
+          <div class="row" style="margin-top:10px">
+            <input id="manualText" placeholder="手动发送一条私聊…" />
+            <button id="btnManualSend" class="primary" style="flex:0 0 auto">发送</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <section id="tab-model" class="main hidden">
+    <div class="card">
+      <h2>统一模型设置 <span class="muted">读写原 Agent 控制台 config，两边共用</span></h2>
+      <div id="profileList" class="list" style="max-height:none;margin-bottom:12px"></div>
+      <div class="grid2">
+        <label class="field">Profile ID<input id="llmId" /></label>
+        <label class="field">名称<input id="llmName" /></label>
+        <label class="field">Base URL<input id="llmBase" /></label>
+        <label class="field">Model<input id="llmModel" /></label>
+        <label class="field">API Key（留空则保留原值）<input id="llmKey" type="password" placeholder="••••••" /></label>
+        <label class="field">Timeout 秒<input id="llmTimeout" type="number" value="60" /></label>
+      </div>
+      <div class="row Tight">
+        <button id="btnSaveLlm" class="primary">保存到统一配置</button>
+        <button id="btnSetActive">设为当前</button>
+        <button id="btnTestLlm">测试</button>
+      </div>
+      <pre id="llmTestOut" class="muted" style="white-space:pre-wrap;margin-top:12px"></pre>
+    </div>
+  </section>
+
+  <section id="tab-router" class="main hidden">
+    <div class="card">
+      <h2><span id="routerDot" class="status-dot"></span>私聊路由</h2>
+      <div class="grid2">
+        <label class="field">开启路由循环
+          <select id="routerEnabled"><option value="false">关闭</option><option value="true">开启</option></select>
+        </label>
+        <label class="field">轮询间隔（秒）
+          <input id="pollInterval" type="number" />
+        </label>
+        <label class="field">每轮最多回复数
+          <input id="maxReplies" type="number" />
+        </label>
+        <label class="field">上下文轮数
+          <input id="historyTurns" type="number" />
+        </label>
+      </div>
+      <div class="row Tight">
+        <button id="btnSaveRouter" class="primary">保存</button>
+        <button id="btnRunCycle">立即跑一轮</button>
+      </div>
+      <pre id="routerOut" class="muted" style="white-space:pre-wrap;margin-top:12px"></pre>
+    </div>
+  </section>
+
+<script>
+const state = { objects: [], contacts: [], selected: null, profiles: [], activeId: '' };
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    ...opts,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok && !data.error) data.error = res.statusText;
+  return data;
+}
+
+function $(id) { return document.getElementById(id); }
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    ['objects','model','router'].forEach(name => {
+      const el = $('tab-' + name);
+      if (name === 'objects') el.classList.toggle('hidden', btn.dataset.tab !== name);
+      else el.classList.toggle('hidden', btn.dataset.tab !== name);
+    });
+    // objects section uses .layout not just .main
+    if (btn.dataset.tab === 'objects') $('tab-objects').classList.remove('hidden');
+    else $('tab-objects').classList.add('hidden');
+  });
+});
+
+function parseTasks(text) {
+  return (text || '').split('\n').map(l => l.trim()).filter(Boolean).map(line => {
+    const parts = line.split('|');
+    if (parts.length >= 2) return { title: parts[0].trim(), detail: parts.slice(1).join('|').trim() };
+    return { title: line, detail: '' };
+  });
+}
+function formatTasks(tasks) {
+  return (tasks || []).map(t => t.detail ? `${t.title} | ${t.detail}` : (t.title || '')).join('\n');
+}
+
+function renderObjects() {
+  const box = $('objectList');
+  box.innerHTML = '';
+  state.objects.forEach(o => {
+    const b = document.createElement('button');
+    b.className = 'item' + (state.selected === o.username ? ' active' : '');
+    b.innerHTML = `<div class="name">${escapeHtml(o.display_name || o.username)}
+      <span class="badge ${o.enabled ? 'on' : ''}">${o.enabled ? 'ON' : 'OFF'}</span></div>
+      <div class="meta">${escapeHtml(o.username)}</div>`;
+    b.onclick = () => selectObject(o.username);
+    box.appendChild(b);
+  });
+}
+
+function renderContacts() {
+  const box = $('contactList');
+  box.innerHTML = '';
+  state.contacts.slice(0, 80).forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'item';
+    b.innerHTML = `<div class="name">${escapeHtml(c.display_name)}
+      ${c.has_messages ? '<span class="badge on">有消息</span>' : ''}</div>
+      <div class="meta">${escapeHtml(c.username)}</div>`;
+    b.onclick = async () => {
+      await api('/api/objects', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: c.username,
+          display_name: c.display_name,
+          enabled: false,
+        }),
+      });
+      await loadObjects();
+      selectObject(c.username);
+    };
+    box.appendChild(b);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+async function selectObject(username) {
+  state.selected = username;
+  renderObjects();
+  const data = await api('/api/objects/' + encodeURIComponent(username));
+  if (!data.ok) return;
+  const o = data.object;
+  $('emptyHint').classList.add('hidden');
+  $('objectPanel').classList.remove('hidden');
+  $('objTitle').textContent = o.display_name || o.username;
+  $('objUsername').textContent = o.username;
+  $('objEnabled').checked = !!o.enabled;
+  $('objDisplay').value = o.display_name || '';
+  $('objPersonaName').value = o.persona_name || '';
+  $('objPersona').value = o.persona_prompt || '';
+  $('objSafety').value = o.safety_policy || '';
+  $('objTasks').value = formatTasks(o.tasks);
+  await refreshLogs();
+}
+
+async function refreshLogs() {
+  if (!state.selected) return;
+  const data = await api('/api/objects/' + encodeURIComponent(state.selected) + '/logs');
+  const box = $('objLogs');
+  box.innerHTML = '';
+  (data.logs || []).forEach(l => {
+    const d = document.createElement('div');
+    d.className = 'bubble ' + (l.role === 'assistant' || l.role === 'self' ? 'assistant' : l.role === 'system' ? 'system' : 'user');
+    d.textContent = l.text;
+    box.appendChild(d);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+async function loadObjects() {
+  const data = await api('/api/objects');
+  state.objects = data.objects || [];
+  renderObjects();
+}
+
+async function loadContacts() {
+  const q = $('contactQ').value.trim();
+  const data = await api('/api/contacts?limit=120&q=' + encodeURIComponent(q));
+  state.contacts = data.contacts || [];
+  renderContacts();
+}
+
+$('contactQ').addEventListener('input', () => {
+  clearTimeout(window.__cq);
+  window.__cq = setTimeout(loadContacts, 250);
+});
+
+$('btnSaveObj').onclick = async () => {
+  if (!state.selected) return;
+  await api('/api/objects', {
+    method: 'POST',
+    body: JSON.stringify({
+      username: state.selected,
+      display_name: $('objDisplay').value.trim(),
+      enabled: $('objEnabled').checked,
+      persona_name: $('objPersonaName').value.trim(),
+      persona_prompt: $('objPersona').value,
+      safety_policy: $('objSafety').value,
+      tasks: parseTasks($('objTasks').value),
+    }),
+  });
+  await loadObjects();
+  selectObject(state.selected);
+};
+
+$('btnDeleteObj').onclick = async () => {
+  if (!state.selected) return;
+  if (!confirm('移除该对象配置？')) return;
+  await api('/api/objects/' + encodeURIComponent(state.selected), { method: 'DELETE' });
+  state.selected = null;
+  $('objectPanel').classList.add('hidden');
+  $('emptyHint').classList.remove('hidden');
+  await loadObjects();
+};
+
+$('btnResetWm').onclick = async () => {
+  if (!state.selected) return;
+  await api('/api/objects/' + encodeURIComponent(state.selected) + '/reset-watermark', { method: 'POST', body: '{}' });
+  alert('水位线已重置到最新');
+};
+
+$('btnRefreshLogs').onclick = refreshLogs;
+
+$('btnManualSend').onclick = async () => {
+  if (!state.selected) return;
+  const text = $('manualText').value.trim();
+  if (!text) return;
+  $('btnManualSend').disabled = true;
+  const data = await api('/api/objects/' + encodeURIComponent(state.selected) + '/send', {
+    method: 'POST', body: JSON.stringify({ text }),
+  });
+  $('btnManualSend').disabled = false;
+  if (!data.ok) alert(data.result?.error || data.error || '发送失败');
+  else $('manualText').value = '';
+  await refreshLogs();
+};
+
+function renderProfiles() {
+  const box = $('profileList');
+  box.innerHTML = '';
+  state.profiles.forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'item' + (p.id === state.activeId ? ' active' : '');
+    b.innerHTML = `<div class="name">${escapeHtml(p.name || p.id)}
+      ${p.id === state.activeId ? '<span class="badge on">ACTIVE</span>' : ''}
+      ${p.api_key_configured ? '<span class="badge">key</span>' : '<span class="badge">no key</span>'}</div>
+      <div class="meta">${escapeHtml(p.model)} · ${escapeHtml(p.base_url)}</div>`;
+    b.onclick = () => {
+      $('llmId').value = p.id;
+      $('llmName').value = p.name || '';
+      $('llmBase').value = p.base_url || '';
+      $('llmModel').value = p.model || '';
+      $('llmKey').value = '';
+      $('llmTimeout').value = p.timeout_seconds || 60;
+    };
+    box.appendChild(b);
+  });
+}
+
+async function loadProfiles() {
+  const data = await api('/api/llm/profiles');
+  state.profiles = data.profiles || [];
+  state.activeId = data.active_llm_profile_id || '';
+  renderProfiles();
+  const active = state.profiles.find(p => p.id === state.activeId) || state.profiles[0];
+  if (active) {
+    $('llmId').value = active.id;
+    $('llmName').value = active.name || '';
+    $('llmBase').value = active.base_url || '';
+    $('llmModel').value = active.model || '';
+    $('llmTimeout').value = active.timeout_seconds || 60;
+  }
+}
+
+$('btnSaveLlm').onclick = async () => {
+  const data = await api('/api/llm/profiles', {
+    method: 'POST',
+    body: JSON.stringify({
+      id: $('llmId').value.trim(),
+      name: $('llmName').value.trim(),
+      base_url: $('llmBase').value.trim(),
+      model: $('llmModel').value.trim(),
+      api_key: $('llmKey').value,
+      timeout_seconds: Number($('llmTimeout').value || 60),
+      set_active: true,
+    }),
+  });
+  $('llmTestOut').textContent = data.ok ? '已保存到统一配置' : (data.error || '失败');
+  await loadProfiles();
+};
+
+$('btnSetActive').onclick = async () => {
+  await api('/api/llm/active', { method: 'POST', body: JSON.stringify({ id: $('llmId').value.trim() }) });
+  await loadProfiles();
+};
+
+$('btnTestLlm').onclick = async () => {
+  $('llmTestOut').textContent = '测试中…';
+  const data = await api('/api/llm/test', {
+    method: 'POST',
+    body: JSON.stringify({ profile_id: $('llmId').value.trim(), prompt: '用不超过15字打个招呼' }),
+  });
+  $('llmTestOut').textContent = JSON.stringify(data, null, 2);
+};
+
+async function loadRouter() {
+  const data = await api('/api/router/status');
+  const s = data.settings || {};
+  $('routerEnabled').value = String(!!s.router_enabled);
+  $('pollInterval').value = s.poll_interval_seconds ?? 3;
+  $('maxReplies').value = s.max_replies_per_cycle ?? 2;
+  $('historyTurns').value = s.history_turns ?? 4;
+  $('routerDot').classList.toggle('on', !!(data.router && data.router.running && s.router_enabled));
+  $('routerOut').textContent = JSON.stringify({ router: data.router, settings: s }, null, 2);
+}
+
+$('btnSaveRouter').onclick = async () => {
+  await api('/api/settings', {
+    method: 'POST',
+    body: JSON.stringify({
+      router_enabled: $('routerEnabled').value === 'true',
+      poll_interval_seconds: Number($('pollInterval').value),
+      max_replies_per_cycle: Number($('maxReplies').value),
+      history_turns: Number($('historyTurns').value),
+    }),
+  });
+  await loadRouter();
+};
+
+$('btnRunCycle').onclick = async () => {
+  $('routerOut').textContent = '运行中…';
+  const data = await api('/api/router/cycle', { method: 'POST', body: '{}' });
+  $('routerOut').textContent = JSON.stringify(data, null, 2);
+};
+
+(async function init() {
+  await Promise.all([loadObjects(), loadContacts(), loadProfiles(), loadRouter()]);
+})();
+</script>
+</body>
+</html>
